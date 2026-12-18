@@ -1,4 +1,4 @@
-package ru.yandex.practicum.collector.kafka;
+package ru.yandex.practicum.kafka.serializer;
 
 import org.apache.avro.io.BinaryEncoder;
 import org.apache.avro.io.EncoderFactory;
@@ -17,9 +17,7 @@ public class AvroSerializer implements Serializer<SpecificRecord> {
             return null;
         }
 
-        try (ByteArrayOutputStream output =
-                     new ByteArrayOutputStream()) {
-
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             SpecificDatumWriter<SpecificRecord> writer =
                     new SpecificDatumWriter<>(data.getSchema());
 
@@ -30,11 +28,9 @@ public class AvroSerializer implements Serializer<SpecificRecord> {
             encoder.flush();
 
             return output.toByteArray();
-
         } catch (Exception e) {
             throw new SerializationException(
-                    "Failed to serialize Avro record for topic: " + topic,
-                    e
+                    "Failed to serialize Avro record", e
             );
         }
     }

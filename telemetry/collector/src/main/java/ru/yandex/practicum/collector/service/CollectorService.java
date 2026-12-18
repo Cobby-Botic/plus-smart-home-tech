@@ -27,6 +27,7 @@ public class CollectorService {
         producer.send(
                 sensorsTopic,
                 event.getHubId(),
+                event.getTimestamp(),
                 sensorEventMapper.toAvro(event)
         );
     }
@@ -35,6 +36,7 @@ public class CollectorService {
         producer.send(
                 hubsTopic,
                 event.getHubId(),
+                event.getTimestamp(),
                 hubEventMapper.toAvro(event)
         );
     }
