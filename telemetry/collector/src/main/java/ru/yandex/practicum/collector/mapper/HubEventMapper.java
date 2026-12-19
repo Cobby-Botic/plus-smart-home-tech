@@ -1,59 +1,86 @@
 package ru.yandex.practicum.collector.mapper;
 
 import org.springframework.stereotype.Component;
-import ru.yandex.practicum.collector.model.hub.*;
+import ru.yandex.practicum.grpc.telemetry.event.*;
 import ru.yandex.practicum.kafka.telemetry.event.*;
+
+import java.time.Instant;
 
 @Component
 public class HubEventMapper {
 
-    public HubEventAvro toAvro(HubEvent event) {
+    public HubEventAvro toAvro(HubEventProto event) {
 
-        Object payload = switch (event) {
-            case DeviceAddedEvent device ->
-                    DeviceAddedEventAvro.newBuilder()
-                            .setId(device.getId())
-                            .setType(DeviceTypeAvro.valueOf(
-                                    device.getDeviceType().name()))
-                            .build();
+        Instant timestamp = Instant.ofEpochSecond(
+                event.getTimestamp().getSeconds(),
+                event.getTimestamp().getNanos()
+        );
 
-            case DeviceRemovedEvent device ->
-                    DeviceRemovedEventAvro.newBuilder()
-                            .setId(device.getId())
-                            .build();
+        Object payload = switch (event.getPayloadCase()) {
 
-            case ScenarioAddedEvent scenario ->
-                    ScenarioAddedEventAvro.newBuilder()
-                            .setName(scenario.getName())
-                            .setConditions(scenario.getConditions()
-                                    .stream()
-                                    .map(this::mapCondition)
-                                    .toList())
-                            .setActions(scenario.getActions()
-                                    .stream()
-                                    .map(this::mapAction)
-                                    .toList())
-                            .build();
+            case DEVICE_ADDED -> {
+                DeviceAddedEventProto device = event.getDeviceAdded();
 
-            case ScenarioRemovedEvent scenario ->
-                    ScenarioRemovedEventAvro.newBuilder()
-                            .setName(scenario.getName())
-                            .build();
+                yield DeviceAddedEventAvro.newBuilder()
+                        .setId(device.getId())
+                        .setType(DeviceTypeAvro.valueOf(
+                                device.getType().name()))
+                        .build();
+            }
 
-            default -> throw new IllegalArgumentException(
-                    "Unsupported hub event: " + event.getType()
+            case DEVICE_REMOVED -> {
+                DeviceRemovedEventProto device = event.getDeviceRemoved();
+
+                yield DeviceRemovedEventAvro.newBuilder()
+                        .setId(device.getId())
+                        .build();
+            }
+
+            case SCENARIO_ADDED -> {
+                ScenarioAddedEventProto scenario = event.getScenarioAdded();
+
+                yield ScenarioAddedEventAvro.newBuilder()
+                        .setName(scenario.getName())
+                        .setConditions(scenario.getConditionList()
+                                .stream()
+                                .map(this::mapCondition)
+                                .toList())
+                        .setActions(scenario.getActionList()
+                                .stream()
+                                .map(this::mapAction)
+                                .toList())
+                        .build();
+            }
+
+            case SCENARIO_REMOVED -> {
+                ScenarioRemovedEventProto scenario =
+                        event.getScenarioRemoved();
+
+                yield ScenarioRemovedEventAvro.newBuilder()
+                        .setName(scenario.getName())
+                        .build();
+            }
+
+            case PAYLOAD_NOT_SET -> throw new IllegalArgumentException(
+                    "Hub event payload is not set"
             );
         };
 
         return HubEventAvro.newBuilder()
                 .setHubId(event.getHubId())
-                .setTimestamp(event.getTimestamp())
+                .setTimestamp(timestamp)
                 .setPayload(payload)
                 .build();
     }
 
     private ScenarioConditionAvro mapCondition(
-            ScenarioCondition condition) {
+            ScenarioConditionProto condition) {
+
+        Object value = switch (condition.getValueCase()) {
+            case BOOL_VALUE -> condition.getBoolValue();
+            case INT_VALUE -> condition.getIntValue();
+            case VALUE_NOT_SET -> null;
+        };
 
         return ScenarioConditionAvro.newBuilder()
                 .setSensorId(condition.getSensorId())
@@ -61,17 +88,17 @@ public class HubEventMapper {
                         condition.getType().name()))
                 .setOperation(ConditionOperationAvro.valueOf(
                         condition.getOperation().name()))
-                .setValue(condition.getValue())
+                .setValue(value)
                 .build();
     }
 
-    private DeviceActionAvro mapAction(DeviceAction action) {
+    private DeviceActionAvro mapAction(DeviceActionProto action) {
 
         return DeviceActionAvro.newBuilder()
                 .setSensorId(action.getSensorId())
                 .setType(ActionTypeAvro.valueOf(
                         action.getType().name()))
-                .setValue(action.getValue())
+                .setValue(action.hasValue() ? action.getValue() : null)
                 .build();
     }
 }
