@@ -6,8 +6,10 @@ import org.springframework.stereotype.Service;
 import ru.yandex.practicum.collector.kafka.KafkaEventProducer;
 import ru.yandex.practicum.collector.mapper.HubEventMapper;
 import ru.yandex.practicum.collector.mapper.SensorEventMapper;
-import ru.yandex.practicum.collector.model.hub.HubEvent;
-import ru.yandex.practicum.collector.model.sensor.SensorEvent;
+import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.SensorEventProto;
+import ru.yandex.practicum.kafka.telemetry.event.HubEventAvro;
+import ru.yandex.practicum.kafka.telemetry.event.SensorEventAvro;
 
 @Service
 @RequiredArgsConstructor
@@ -23,21 +25,25 @@ public class CollectorService {
     @Value("${collector.kafka.topics.hubs}")
     private String hubsTopic;
 
-    public void collectSensorEvent(SensorEvent event) {
+    public void collectSensorEvent(SensorEventProto event) {
+        SensorEventAvro avroEvent = sensorEventMapper.toAvro(event);
+
         producer.send(
                 sensorsTopic,
-                event.getHubId(),
-                event.getTimestamp(),
-                sensorEventMapper.toAvro(event)
+                avroEvent.getHubId(),
+                avroEvent.getTimestamp(),
+                avroEvent
         );
     }
 
-    public void collectHubEvent(HubEvent event) {
+    public void collectHubEvent(HubEventProto event) {
+        HubEventAvro avroEvent = hubEventMapper.toAvro(event);
+
         producer.send(
                 hubsTopic,
-                event.getHubId(),
-                event.getTimestamp(),
-                hubEventMapper.toAvro(event)
+                avroEvent.getHubId(),
+                avroEvent.getTimestamp(),
+                avroEvent
         );
     }
 }

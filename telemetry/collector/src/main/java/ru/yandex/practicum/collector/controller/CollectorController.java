@@ -1,30 +1,77 @@
 package ru.yandex.practicum.collector.controller;
 
-import jakarta.validation.Valid;
+import com.google.protobuf.Empty;
+import io.grpc.Status;
+import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
-import ru.yandex.practicum.collector.model.hub.HubEvent;
-import ru.yandex.practicum.collector.model.sensor.SensorEvent;
+import lombok.extern.slf4j.Slf4j;
+import net.devh.boot.grpc.server.service.GrpcService;
 import ru.yandex.practicum.collector.service.CollectorService;
+import ru.yandex.practicum.grpc.telemetry.collector.CollectorControllerGrpc;
+import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.SensorEventProto;
 
-@RestController
-@RequestMapping("/events")
+@Slf4j
+@GrpcService
 @RequiredArgsConstructor
-public class CollectorController {
+public class CollectorController
+        extends CollectorControllerGrpc.CollectorControllerImplBase {
 
     private final CollectorService collectorService;
 
-    @PostMapping("/sensors")
+    @Override
     public void collectSensorEvent(
-            @Valid @RequestBody SensorEvent event) {
+            SensorEventProto request,
+            StreamObserver<Empty> responseObserver) {
 
-        collectorService.collectSensorEvent(event);
+        try {
+            collectorService.collectSensorEvent(request);
+
+            responseObserver.onNext(Empty.getDefaultInstance());
+            responseObserver.onCompleted();
+
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+        } catch (Exception e) {
+            log.error("Failed to process sensor event", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("Failed to process sensor event")
+                            .asRuntimeException()
+            );
+        }
     }
 
-    @PostMapping("/hubs")
+    @Override
     public void collectHubEvent(
-            @Valid @RequestBody HubEvent event) {
+            HubEventProto request,
+            StreamObserver<Empty> responseObserver) {
 
-        collectorService.collectHubEvent(event);
+        try {
+            collectorService.collectHubEvent(request);
+
+            responseObserver.onNext(Empty.getDefaultInstance());
+            responseObserver.onCompleted();
+
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+        } catch (Exception e) {
+            log.error("Failed to process hub event", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("Failed to process hub event")
+                            .asRuntimeException()
+            );
+        }
     }
 }
