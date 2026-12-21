@@ -1,58 +1,82 @@
 package ru.yandex.practicum.collector.mapper;
 
 import org.springframework.stereotype.Component;
-import ru.yandex.practicum.collector.model.sensor.*;
+import ru.yandex.practicum.grpc.telemetry.event.*;
 import ru.yandex.practicum.kafka.telemetry.event.*;
+
+import java.time.Instant;
 
 @Component
 public class SensorEventMapper {
 
-    public SensorEventAvro toAvro(SensorEvent event) {
+    public SensorEventAvro toAvro(SensorEventProto event) {
 
-        Object payload = switch (event) {
-            case ClimateSensorEvent climate ->
-                    ClimateSensorAvro.newBuilder()
-                            .setTemperatureC(climate.getTemperatureC())
-                            .setHumidity(climate.getHumidity())
-                            .setCo2Level(climate.getCo2Level())
-                            .build();
+        Instant timestamp = Instant.ofEpochSecond(
+                event.getTimestamp().getSeconds(),
+                event.getTimestamp().getNanos()
+        );
 
-            case LightSensorEvent light ->
-                    LightSensorAvro.newBuilder()
-                            .setLinkQuality(light.getLinkQuality())
-                            .setLuminosity(light.getLuminosity())
-                            .build();
+        Object payload = switch (event.getPayloadCase()) {
 
-            case MotionSensorEvent motion ->
-                    MotionSensorAvro.newBuilder()
-                            .setLinkQuality(motion.getLinkQuality())
-                            .setMotion(motion.getMotion())
-                            .setVoltage(motion.getVoltage())
-                            .build();
+            case CLIMATE_SENSOR -> {
+                ClimateSensorProto climate = event.getClimateSensor();
 
-            case SwitchSensorEvent sensor ->
-                    SwitchSensorAvro.newBuilder()
-                            .setState(sensor.getState())
-                            .build();
+                yield ClimateSensorAvro.newBuilder()
+                        .setTemperatureC(climate.getTemperatureC())
+                        .setHumidity(climate.getHumidity())
+                        .setCo2Level(climate.getCo2Level())
+                        .build();
+            }
 
-            case TemperatureSensorEvent temperature ->
-                    TemperatureSensorAvro.newBuilder()
-                            .setId(temperature.getId())
-                            .setHubId(temperature.getHubId())
-                            .setTimestamp(temperature.getTimestamp())
-                            .setTemperatureC(temperature.getTemperatureC())
-                            .setTemperatureF(temperature.getTemperatureF())
-                            .build();
+            case LIGHT_SENSOR -> {
+                LightSensorProto light = event.getLightSensor();
 
-            default -> throw new IllegalArgumentException(
-                    "Unsupported sensor event: " + event.getType()
+                yield LightSensorAvro.newBuilder()
+                        .setLinkQuality(light.getLinkQuality())
+                        .setLuminosity(light.getLuminosity())
+                        .build();
+            }
+
+            case MOTION_SENSOR -> {
+                MotionSensorProto motion = event.getMotionSensor();
+
+                yield MotionSensorAvro.newBuilder()
+                        .setLinkQuality(motion.getLinkQuality())
+                        .setMotion(motion.getMotion())
+                        .setVoltage(motion.getVoltage())
+                        .build();
+            }
+
+            case SWITCH_SENSOR -> {
+                SwitchSensorProto sensor = event.getSwitchSensor();
+
+                yield SwitchSensorAvro.newBuilder()
+                        .setState(sensor.getState())
+                        .build();
+            }
+
+            case TEMPERATURE_SENSOR -> {
+                TemperatureSensorProto temperature =
+                        event.getTemperatureSensor();
+
+                yield TemperatureSensorAvro.newBuilder()
+                        .setId(event.getId())
+                        .setHubId(event.getHubId())
+                        .setTimestamp(timestamp)
+                        .setTemperatureC(temperature.getTemperatureC())
+                        .setTemperatureF(temperature.getTemperatureF())
+                        .build();
+            }
+
+            case PAYLOAD_NOT_SET -> throw new IllegalArgumentException(
+                    "Sensor event payload is not set"
             );
         };
 
         return SensorEventAvro.newBuilder()
                 .setId(event.getId())
                 .setHubId(event.getHubId())
-                .setTimestamp(event.getTimestamp())
+                .setTimestamp(timestamp)
                 .setPayload(payload)
                 .build();
     }
