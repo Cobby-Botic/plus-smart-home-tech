@@ -8,7 +8,18 @@ import java.util.Optional;
 
 public interface SensorRepository extends JpaRepository<Sensor, String> {
 
-    boolean existsByIdInAndHubId(Collection<String> ids, String hubId);
+    boolean existsByIdInAndHubId(
+            Collection<String> ids,
+            String hubId
+    );
 
-    Optional<Sensor> findByIdAndHubId(String id, String hubId);
+    Optional<Sensor> findByIdAndHubId(
+            String id,
+            String hubId
+    );
+
+    long countByIdInAndHubId(
+            Collection<String> ids,
+            String hubId
+    );
 }
